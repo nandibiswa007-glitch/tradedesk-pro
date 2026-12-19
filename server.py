@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TradeDesk Pro v4.0 – Manual Days, MACD/SuperTrend/BB Squeeze, Deep Fundamentals, All NSE + 30 ETFs.
+"""TradeDesk Pro v4.1 – Full NSE + BSE (.BO) Support, Manual Days, MACD/SuperTrend/BB Squeeze, Deep Fundamentals & 30 ETFs.
 No installs needed (Python 3.8+). Run: python server.py -> open http://localhost:8765
 """
 import json, os, time, math, csv, io, gzip, threading, http.client, urllib.request, urllib.parse, http.cookiejar
@@ -13,6 +13,11 @@ IST = timezone(timedelta(hours=5, minutes=30))
 S = {"universe": [], "scan": {}, "progress": [0, 0], "updated": None, "scanning": False}
 QC = {}; SKIP = {}; FC = {}
 _tl = threading.local()
+
+# BSE-only popular stocks (add more .BO tickers here anytime)
+BSE_EXTRA = [
+    ("NSE.BO", "National Stock Exchange of India Ltd (BSE: 544937)"),
+]
 
 # Top 30 Liquid NSE ETFs (Broad Market, Sectoral, Commodity, Global & Liquid)
 NSE_ETFS = [
@@ -48,6 +53,7 @@ NSE_ETFS = [
     ("DIVOPPBEES", "Nippon India ETF Dividend Opportunities 50"),
 ]
 ETF_SET = {x[0] for x in NSE_ETFS}
+BSE_SET = {x[0] for x in BSE_EXTRA}
 
 def yget(path):
     for n in range(4):
@@ -109,9 +115,8 @@ def load_universe():
         print("NSE CSV fallback to local universe.json:", e)
         p = os.path.join(HERE, "universe.json")
         if os.path.exists(p): u = [tuple(x) for x in json.load(open(p))]
-    # Merge ETFs at the front so they are always included & scanned first
     seen = set(); merged = []
-    for sym, nm in NSE_ETFS + u:
+    for sym, nm in BSE_EXTRA + NSE_ETFS + u:
         if sym not in seen:
             seen.add(sym); merged.append((sym, nm))
     if len(merged) > 500:
@@ -120,12 +125,21 @@ def load_universe():
     return merged
 
 def chart(sym, rng="1y", itv="1d", idx=False):
-    t = sym if idx else sym + ".NS"
-    d = json.loads(yget(f"/v8/finance/chart/{urllib.parse.quote(t)}?range={rng}&interval={itv}"))
-    r = d["chart"]["result"][0]; q = r["indicators"]["quote"][0]; ts = r["timestamp"]
-    c = [(ts[i], q["open"][i], q["high"][i], q["low"][i], q["close"][i], q["volume"][i] or 0)
-         for i in range(len(ts)) if q["close"][i] is not None and q["high"][i] is not None and q["open"][i] is not None]
-    return r["meta"], c
+    if idx or sym.endswith(".NS") or sym.endswith(".BO"):
+        candidates = [sym]
+    else:
+        candidates = [sym + ".NS", sym + ".BO"]
+    last_err = None
+    for t in candidates:
+        try:
+            d = json.loads(yget(f"/v8/finance/chart/{urllib.parse.quote(t)}?range={rng}&interval={itv}"))
+            r = d["chart"]["result"][0]; q = r["indicators"]["quote"][0]; ts = r["timestamp"]
+            c = [(ts[i], q["open"][i], q["high"][i], q["low"][i], q["close"][i], q["volume"][i] or 0)
+                 for i in range(len(ts)) if q["close"][i] is not None and q["high"][i] is not None and q["open"][i] is not None]
+            return r["meta"], c
+        except Exception as e:
+            last_err = e
+    raise last_err
 
 def ema(v, n):
     k = 2 / (n + 1); e = v[0]; out = []
@@ -264,7 +278,6 @@ def analyze(sym, meta, cd):
     turnover = avgv * px
     prev = cl[-2] if len(cl) > 1 else px
     chg = (px - prev)/prev*100 if prev else 0
-    ret5 = (px/cl[-6]-1)*100 if len(cl) > 6 else 0
     h52 = meta.get("fiftyTwoWeekHigh") or max(hi)
     l52 = meta.get("fiftyTwoWeekLow") or min(lo)
     dist = (h20 - px)/px*100 if px else 0
@@ -294,7 +307,7 @@ def analyze(sym, meta, cd):
         elif up: sc += 10; why.append("Price above 50-EMA")
         if stage == "RECENT_BREAKOUT": sc += 18; why.append("Fresh breakout above 20-day high")
         elif stage == "ABOUT_TO_BREAKOUT": sc += 15; why.append(f"Coiling {dist:.1f}% below 20-day high")
-        elif stage == "PULLBACK": sc += 14; why.append(f"Pullback to 20-EMA support")
+        elif stage == "PULLBACK": sc += 14; why.append("Pullback to 20-EMA support")
         elif stage == "MOMENTUM": sc += 12; why.append("Trend + Momentum aligned")
         if st_dir == "UP": sc += 10; why.append(f"SuperTrend BULLISH (support ₹{st_val})")
         if "Bullish" in macd_state: sc += 10; why.append(f"MACD: {macd_state}")
@@ -340,9 +353,9 @@ def scan_one(item):
         if a and a["px"] >= 1.0:
             a["name"] = item[1]; S["scan"][sym] = a; SKIP.pop(sym, None)
     except KeyError:
-        SKIP[sym] = time.time()  # Only skip if Yahoo truly returns 404
+        SKIP[sym] = time.time()
     except Exception:
-        pass  # Do NOT skip on temporary 429/timeout
+        pass
     S["progress"][0] += 1
 
 def scan_all(subset=None, force_full=False):
@@ -353,10 +366,8 @@ def scan_all(subset=None, force_full=False):
         if not S["universe"]: S["universe"] = load_universe()
         now = time.time()
         todo = subset or [u for u in S["universe"] if now - SKIP.get(u[0], 0) > 7 * 86400]
-        # Scan ETFs and already-known liquid stocks first
-        todo.sort(key=lambda u: (u[0] not in ETF_SET, u[0] not in S["scan"]))
+        todo.sort(key=lambda u: (u[0] not in BSE_SET, u[0] not in ETF_SET, u[0] not in S["scan"]))
         S["progress"] = [0, len(todo)]
-        # 12 gentle threads prevents Yahoo 429 rate-limiting on Render
         with ThreadPoolExecutor(12) as ex: list(ex.map(scan_one, todo))
         S["updated"] = datetime.now(IST).strftime("%d %b %H:%M IST"); S["scan_ts"] = time.time(); save_cache()
     finally: S["scanning"] = False
@@ -374,10 +385,6 @@ def scanner_loop():
         time.sleep(300)
 
 S["live"] = {}; S["watch"] = {}
-def _safe(f, *a):
-    try: return f(*a)
-    except Exception: return None
-
 _cj = http.cookiejar.CookieJar(); _op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(_cj)); _crumb = [None]
 def _crumb_get():
     if not _crumb[0]:
@@ -387,10 +394,13 @@ def _crumb_get():
     return _crumb[0]
 
 def bquote(syms):
-    u = "https://query1.finance.yahoo.com/v7/finance/quote?symbols=" + urllib.parse.quote(",".join(x + ".NS" for x in syms)) + "&crumb=" + urllib.parse.quote(_crumb_get())
+    formatted = [x if (x.endswith(".NS") or x.endswith(".BO")) else x + ".NS" for x in syms]
+    u = "https://query1.finance.yahoo.com/v7/finance/quote?symbols=" + urllib.parse.quote(",".join(formatted)) + "&crumb=" + urllib.parse.quote(_crumb_get())
     for r in json.loads(_op.open(urllib.request.Request(u, headers=UA), timeout=8).read())["quoteResponse"]["result"]:
         if r.get("regularMarketPrice"):
-            S["live"][r["symbol"][:-3]] = {"sym": r["symbol"][:-3], "px": r["regularMarketPrice"], "chg": round(r.get("regularMarketChangePercent") or 0, 2), "t": time.time()}
+            raw_sym = r["symbol"]
+            key = raw_sym if raw_sym.endswith(".BO") else raw_sym[:-3]
+            S["live"][key] = {"sym": key, "px": r["regularMarketPrice"], "chg": round(r.get("regularMarketChangePercent") or 0, 2), "t": time.time()}
 
 def live_update(syms):
     syms = list(dict.fromkeys(syms)); ch = [syms[i:i + 40] for i in range(0, len(syms), 40)]
@@ -461,24 +471,28 @@ def grade_fundamentals(f, px):
 def fundamentals(sym, px=None):
     c = FC.get(sym)
     if c and time.time() - c.get("_t", 0) < 7 * 86400 and "pros" in c: return c
-    try:
-        u = f"https://query1.finance.yahoo.com/v10/finance/quoteSummary/{sym}.NS?modules=financialData,defaultKeyStatistics,summaryDetail,assetProfile&crumb={urllib.parse.quote(_crumb_get())}"
-        r = json.loads(_op.open(urllib.request.Request(u, headers=UA), timeout=10).read())["quoteSummary"]["result"][0]
-        g = lambda mod, k: (r.get(mod, {}).get(k) or {}).get("raw")
-        f = {
-            "pe": g("summaryDetail", "trailingPE"), "fpe": g("summaryDetail", "forwardPE"),
-            "pb": g("defaultKeyStatistics", "priceToBook"), "roe": g("financialData", "returnOnEquity"),
-            "debt_eq": g("financialData", "debtToEquity"), "curr_ratio": g("financialData", "currentRatio"),
-            "rev_growth": g("financialData", "revenueGrowth"), "earn_growth": g("financialData", "earningsGrowth"),
-            "margin": g("financialData", "profitMargins"), "op_margin": g("financialData", "operatingMargins"),
-            "fcf": g("financialData", "freeCashflow"), "target_px": g("financialData", "targetMeanPrice"),
-            "div": g("summaryDetail", "dividendYield"), "mcap": g("summaryDetail", "marketCap"),
-            "sector": r.get("assetProfile", {}).get("sector"), "industry": r.get("assetProfile", {}).get("industry"),
-            "_t": time.time()
-        }
-        f["grade"], f["fscore"], f["pros"], f["cons"] = grade_fundamentals(f, px)
-        FC[sym] = f; return f
-    except Exception: _crumb[0] = None; return None
+    candidates = [sym] if (sym.endswith(".NS") or sym.endswith(".BO")) else [sym + ".NS", sym + ".BO"]
+    for t in candidates:
+        try:
+            u = f"https://query1.finance.yahoo.com/v10/finance/quoteSummary/{urllib.parse.quote(t)}?modules=financialData,defaultKeyStatistics,summaryDetail,assetProfile&crumb={urllib.parse.quote(_crumb_get())}"
+            r = json.loads(_op.open(urllib.request.Request(u, headers=UA), timeout=10).read())["quoteSummary"]["result"][0]
+            g = lambda mod, k: (r.get(mod, {}).get(k) or {}).get("raw")
+            f = {
+                "pe": g("summaryDetail", "trailingPE"), "fpe": g("summaryDetail", "forwardPE"),
+                "pb": g("defaultKeyStatistics", "priceToBook"), "roe": g("financialData", "returnOnEquity"),
+                "debt_eq": g("financialData", "debtToEquity"), "curr_ratio": g("financialData", "currentRatio"),
+                "rev_growth": g("financialData", "revenueGrowth"), "earn_growth": g("financialData", "earningsGrowth"),
+                "margin": g("financialData", "profitMargins"), "op_margin": g("financialData", "operatingMargins"),
+                "fcf": g("financialData", "freeCashflow"), "target_px": g("financialData", "targetMeanPrice"),
+                "div": g("summaryDetail", "dividendYield"), "mcap": g("summaryDetail", "marketCap"),
+                "sector": r.get("assetProfile", {}).get("sector"), "industry": r.get("assetProfile", {}).get("industry"),
+                "_t": time.time()
+            }
+            f["grade"], f["fscore"], f["pros"], f["cons"] = grade_fundamentals(f, px)
+            FC[sym] = f; return f
+        except Exception:
+            _crumb[0] = None
+    return None
 
 def verdict(a, f):
     s = a.get("score", 0); sig = a.get("signal", "WAIT")
@@ -528,7 +542,6 @@ def quick_list(goal, cap, N, rk, cat="all", minv=100000, n=50):
         need = goal / qty
         sig = a.get("signal", "WAIT")
         if sig == "WAIT" and a.get("score", 0) < 40 and cat != "etf": continue
-        # Estimate probability of hitting target within N days using sqrt(N)*ATR range
         expected_range = atr * math.sqrt(N) * 1.1
         ratio = need / max(expected_range, 0.01)
         p_est = max(25, min(85, round(78 - 22 * max(0, ratio - 0.5))))
@@ -653,10 +666,10 @@ class H(BaseHTTPRequestHandler):
                 r = [x for x in S["universe"] if t in x[0] or t in x[1].upper()][:15]
                 return self.send([{"sym": a, "name": b, "etf": a in ETF_SET} for a, b in r])
             if p == "/api/analyze":
-                sym = q["symbol"].upper().replace(".NS", ""); m, cd = chart(sym, "1y"); a = analyze(sym, m, cd)
-                if not a: return self.send({"error": "Not enough history or invalid NSE symbol"}, 404)
+                sym = q["symbol"].upper().strip()
+                m, cd = chart(sym, "1y"); a = analyze(sym, m, cd)
+                if not a: return self.send({"error": "Not enough history or invalid NSE/BSE symbol"}, 404)
                 a["name"] = m.get("longName") or sym; f = fundamentals(sym, a["px"]); a["fund"] = f; a["verdict"] = verdict(a, f)
-                # Dynamic manual-day target
                 N = max(1, min(180, int(q.get("days", 5))))
                 sd = sl_mult_for_days(N) * a["atr"]
                 tgt = a["px"] + (sd * 1.8 if a["signal"] != "SELL" else -sd * 1.8)
@@ -670,5 +683,5 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     threading.Thread(target=scanner_loop, daemon=True).start(); threading.Thread(target=price_loop, daemon=True).start()
     port = int(os.environ.get("PORT", 8765))
-    print(f"TradeDesk Pro v4.0 running: http://localhost:{port}")
+    print(f"TradeDesk Pro v4.1 running: http://localhost:{port}")
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
