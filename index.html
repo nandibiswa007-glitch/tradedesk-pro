@@ -1,65 +1,60 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TradeDesk Pro v3</title>
+<title>TradeDesk Pro v4.0</title>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;800&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f6f1e7;--card:#fffdf8;--ink:#1d1b16;--mut:#7a7366;--line:#e2d9c6;--up:#0a7d4f;--dn:#c23a2b;--acc:#1d1b16;--amb:#b8741a}
 @media(prefers-color-scheme:dark){:root{--bg:#14120e;--card:#1d1a14;--ink:#f3ecdc;--mut:#9a917d;--line:#322d22;--up:#3ecf8e;--dn:#ff6b5a;--acc:#f3ecdc;--amb:#e8a84a}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'IBM Plex Sans',system-ui,sans-serif}
 h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:0}.mono{font-family:'IBM Plex Mono',monospace}
-header{padding:18px 16px 10px;max-width:1180px;margin:auto;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end}
+header{padding:18px 16px 10px;max-width:1220px;margin:auto;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end}
 h1{font-size:28px;font-weight:800}.sub{color:var(--mut);font-size:13px}
-.wrap{max-width:1180px;margin:auto;padding:0 16px 60px}
+.wrap{max-width:1220px;margin:auto;padding:0 16px 60px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
 label{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;display:block}
 input,select{background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 10px;font:600 14px 'IBM Plex Mono',monospace}
-input{width:115px}
+input{width:105px}
 button{background:var(--acc);color:var(--bg);border:0;border-radius:8px;padding:9px 14px;font:600 14px inherit;cursor:pointer}button.g{background:none;color:var(--ink);border:1px solid var(--line)}
 .tabs{display:flex;gap:4px;margin:6px 0 14px;border-bottom:1px solid var(--line);overflow-x:auto}.tabs button{background:none;color:var(--mut);border-radius:0;padding:10px 14px;border-bottom:3px solid transparent;white-space:nowrap}.tabs button.on{color:var(--ink);border-color:var(--amb)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(335px,1fr));gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}
 .plan{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:10px 0;text-align:center}.plan div{background:var(--bg);border-radius:8px;padding:6px 2px}.plan b{display:block;font:600 15px 'IBM Plex Mono',monospace}.plan span{font-size:10.5px;color:var(--mut);text-transform:uppercase}
 .tag{font:600 11px 'IBM Plex Mono';padding:2px 8px;border-radius:99px;border:1px solid var(--line);display:inline-block}.buy{color:var(--up);border-color:var(--up)}.sell{color:var(--dn);border-color:var(--dn)}.hold{color:var(--amb);border-color:var(--amb)}
 ul{margin:6px 0 0;padding-left:18px;font-size:13.5px}li{margin:2px 0}
 .note{background:var(--bg);border-left:3px solid var(--amb);padding:9px 12px;border-radius:6px;font-size:13px;margin:10px 0}
-.hide{display:none}#ac{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:8px;z-index:9;min-width:280px;max-height:260px;overflow:auto}#ac div{padding:8px 12px;cursor:pointer}#ac div:hover{background:var(--bg)}
-svg{width:100%;height:46px}.bigplan{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.bigplan div{background:var(--bg);padding:10px;border-radius:8px}.bigplan b{display:block;font:600 18px 'IBM Plex Mono'}
+.hide{display:none}#ac{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:8px;z-index:9;min-width:290px;max-height:260px;overflow:auto}#ac div{padding:8px 12px;cursor:pointer}#ac div:hover{background:var(--bg)}
+svg{width:100%;height:46px}.bigplan{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}.bigplan div{background:var(--bg);padding:10px;border-radius:8px}.bigplan b{display:block;font:600 17px 'IBM Plex Mono'}
 .act{border-radius:10px;padding:10px 12px;margin:8px 0;border:2px solid var(--line)}.act b{display:block;font:800 18px Fraunces,serif}.act span{font-size:13px}.act.buy{border-color:var(--up);color:var(--up)}.act.sell{border-color:var(--dn);color:var(--dn)}.act.hold{border-color:var(--amb);color:var(--amb)}
-.lv{font-size:12.5px;font-weight:600;margin:4px 0}.lv.buy{color:var(--up)}.lv.sell{color:var(--dn)}.lv.hold{color:var(--amb)}
-ol.st{font-size:13px;margin:8px 0;background:var(--bg);border-radius:8px;padding:8px 8px 8px 28px}ol.st li{margin:4px 0}
-.alert{position:sticky;top:0;z-index:20;background:var(--dn);color:#fff;padding:12px 16px;font-weight:700;display:none}.alert.on{display:block}
-.prog{height:8px;background:var(--bg);border-radius:9px;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--up)}
 </style></head><body>
-<div class="alert" id="alert" onclick="this.classList.remove('on')"></div>
-<header><div><h1>TradeDesk Pro v3</h1><div class="sub">Full NSE Universe (incl. Penny Stocks ₹1+) · Recent &amp; Upcoming Breakouts · Candlestick + Fundamentals · F&amp;O</div></div>
+<header><div><h1>TradeDesk Pro v4.0</h1><div class="sub">All NSE Stocks + 30 Liquid ETFs · Manual Hold Days · MACD + SuperTrend + BB Squeeze · Deep Fundamentals</div></div>
 <div class="mono" id="st" style="font-size:12px">connecting…</div></header>
 <div class="wrap">
 <div class="bar">
-<div><label>Filter</label><select id="cat" onchange="loadPicks()"><option value="all">All Stocks</option><option value="breakout">🔥 Recent Breakouts</option><option value="near">🎯 Going to Breakout</option><option value="penny">🪙 Penny Stocks (≤₹50)</option><option value="small">💎 Under ₹200</option></select></div>
-<div><label>Trade style</label><select id="tf" onchange="loadPicks()"><option value="d1">Within 1 day</option><option value="d2" selected>Within 2 days</option><option value="d3">Within 3 days</option><option value="d5">Within 5 days</option><option value="1h">Intraday 1-hour</option><option value="15m">Intraday 15-min</option><option value="5m">Intraday 5-min</option></select></div>
+<div><label>Filter</label><select id="cat" onchange="loadPicks()"><option value="all">All NSE Stocks + ETFs</option><option value="etf">📈 ETFs Only (30)</option><option value="breakout">🔥 Recent Breakouts</option><option value="near">🎯 Going to Breakout</option><option value="penny">🪙 Penny Stocks (≤₹50)</option><option value="small">💎 Under ₹200</option></select></div>
+<div><label>Min Volume</label><select id="minv" onchange="loadPicks()"><option value="100000" selected>1L+ Shares</option><option value="250000">2.5L+ Shares</option><option value="500000">5L+ Shares</option><option value="1000000">10L+ Shares</option><option value="0">Any Volume</option></select></div>
+<div><label>Hold Days (Manual)</label><input id="days" type="number" value="5" min="1" max="180" style="width:90px" onchange="loadPicks()"></div>
 <div><label>Profit goal ₹</label><input id="goal" type="number" value="1000"></div>
 <div><label>Capital ₹</label><input id="cap" type="number" value="50000"></div>
-<div><label>Max loss %</label><input id="risk" type="number" value="2" step="0.5" style="width:75px"></div>
-<div class="sw"><label>Show max</label><select id="limit" onchange="loadPicks()"><option value="30">30</option><option value="50" selected>50</option><option value="100">100</option></select></div>
-<div class="sw"><label>Min win %</label><input id="minp" type="number" value="40" style="width:75px"></div>
-<div class="iw"><label>Leverage</label><input id="lev" type="number" value="1" style="width:70px"></div>
+<div><label>Max loss %</label><input id="risk" type="number" value="2" step="0.5" style="width:70px"></div>
+<div><label>Show max</label><select id="limit" onchange="loadPicks()"><option value="30">30</option><option value="50" selected>50</option><option value="100">100</option></select></div>
 <button onclick="loadPicks()">Find Stocks</button>
-<button class="g" onclick="fetch('/api/rescan?full=1');$('pnote').textContent='Full NSE rescan (including penny stocks) started… watch top-right progress.'">Rescan All (Incl. Penny)</button>
+<button class="g" onclick="fetch('/api/rescan?full=1');$('pnote').textContent='Full NSE + ETF rescan started… watch top-right progress.'">Rescan All</button>
 </div>
-<div class="tabs" id="tabs"><button class="on" data-t="picks">Today's picks</button><button data-t="tr">My trades <span id="tcount"></span></button><button data-t="an">Analyze / My holding</button><button data-t="fno">F&amp;O (Indices)</button></div>
+<div class="tabs" id="tabs"><button class="on" data-t="picks">Today's picks</button><button data-t="tr">My trades <span id="tcount"></span></button><button data-t="an">Analyze Any Stock / ETF</button><button data-t="fno">F&amp;O (Indices)</button></div>
 
-<section id="picks"><div class="note" id="pnote">Loading stocks…</div><div class="grid" id="pgrid"></div></section>
+<section id="picks"><div class="note" id="pnote">Loading stocks &amp; ETFs…</div><div class="grid" id="pgrid"></div></section>
 
 <section id="tr" class="hide"><div class="card" id="trsum" style="margin-bottom:12px"></div>
-<div class="bar"><div><label>Symbol</label><input id="ms" style="width:110px" placeholder="RELIANCE"></div><div><label>Qty</label><input id="mq" type="number" style="width:80px"></div><div><label>Buy price</label><input id="me" type="number" style="width:100px"></div><div><label>Stop-loss</label><input id="msl" type="number" style="width:100px"></div><div><label>Target</label><input id="mt" type="number" style="width:100px"></div><div><label>Hold max</label><select id="md"><option value="0">today</option><option value="1" selected>2 days</option><option value="2">3 days</option></select></div><button onclick="addManual()">Add trade</button></div>
+<div class="bar"><div><label>Symbol</label><input id="ms" style="width:110px" placeholder="NIFTYBEES"></div><div><label>Qty</label><input id="mq" type="number" style="width:80px"></div><div><label>Buy price</label><input id="me" type="number" style="width:95px"></div><div><label>Stop-loss</label><input id="msl" type="number" style="width:95px"></div><div><label>Target</label><input id="mt" type="number" style="width:95px"></div><div><label>Hold Days</label><input id="md" type="number" value="5" min="1" max="180" style="width:75px"></div><button onclick="addManual()">Add trade</button></div>
 <div class="grid" id="trlist"></div><h3 style="margin:16px 0 6px">Closed trades</h3><div class="card" id="trhist"></div></section>
 
 <section id="an" class="hide">
-<div class="bar"><div style="position:relative"><label>Stock name or symbol</label><input id="q" style="width:250px" placeholder="e.g. IRB, NMDC Steel, RELIANCE" autocomplete="off"><div id="ac" class="hide"></div></div>
+<div class="bar"><div style="position:relative"><label>Search ANY NSE Stock or ETF</label><input id="q" style="width:260px" placeholder="e.g. GOLDBEES, IRB, RELIANCE" autocomplete="off"><div id="ac" class="hide"></div></div>
+<div><label>Target Days</label><input id="adays" type="number" value="10" min="1" max="180" style="width:85px"></div>
 <div><label>My buy price</label><input id="avg" type="number" placeholder="optional"></div>
-<div><label>My qty</label><input id="qty" type="number" placeholder="qty" style="width:85px"></div>
-<button onclick="analyze()">Analyze</button></div>
+<div><label>My qty</label><input id="qty" type="number" placeholder="qty" style="width:80px"></div>
+<button onclick="analyze()">Deep Analyze</button></div>
 <div id="aout"></div></section>
 
 <section id="fno" class="hide"><div class="note" id="fnote">Loading option data…</div>
@@ -68,62 +63,65 @@ ol.st{font-size:13px;margin:8px 0;background:var(--bg);border-radius:8px;padding
 </div>
 <script>
 const $=id=>document.getElementById(id),f=(n,d=2)=>n==null?'–':Number(n).toLocaleString('en-IN',{maximumFractionDigits:d}),inr=n=>'₹'+f(n,0);
+const fmtVol=v=>!v?'–':v>=1e7?(v/1e7).toFixed(2)+'Cr':v>=1e5?(v/1e5).toFixed(1)+'L':v>=1e3?(v/1e3).toFixed(0)+'K':v;
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x==b));['picks','tr','an','fno'].forEach(t=>$(t).classList.toggle('hide',t!=b.dataset.t));if(b.dataset.t=='fno')loadFno()});
 const spark=a=>{if(!a||a.length<2)return'';const mn=Math.min(...a),mx=Math.max(...a),p=a.map((v,i)=>(i/(a.length-1)*300).toFixed(1)+','+(44-(v-mn)/(mx-mn||1)*40).toFixed(1));return`<svg viewBox="0 0 300 46" preserveAspectRatio="none"><polyline fill="none" stroke="${a[a.length-1]>=a[0]?'var(--up)':'var(--dn)'}" stroke-width="2" points="${p.join(' ')}"/></svg>`};
-async function status(){try{const s=await(await fetch('/api/status')).json();if(!s.v||s.v<6){$('st').innerHTML='<b class="dn">Restart server.py (Ctrl+C then python server.py) to load v3.</b>';return}const pc=s.progress[1]?Math.round(s.progress[0]/s.progress[1]*100):0;$('st').innerHTML=`Market: <b>${s.market}</b> · ${s.scanning?`scanning ${pc}% (${s.count} stocks ok)`:`${s.count} stocks analysed · ${s.updated||'–'}`}`;if(Q()&&s.scanning&&s.count>0&&Math.random()<.3)loadPicks();}catch(e){$('st').textContent='Server not reachable'}}
-let TF='d2',P={};const Q=()=>TF[0]=='d',TFN={'1h':'1-hour','15m':'15-min','5m':'5-min'};
+async function status(){try{const s=await(await fetch('/api/status')).json();if(!s.v||s.v<8){$('st').innerHTML='<b class="dn">Redeploy/restart server.py to load v4.0.</b>';return}const pc=s.progress[1]?Math.round(s.progress[0]/s.progress[1]*100):0;$('st').innerHTML=`Market: <b>${s.market}</b> · ${s.scanning?`scanning ${pc}% (${s.count}/${s.universe} NSE+ETF)`:`${s.count}/${s.universe} NSE+ETF ready · ${s.updated||'–'}`}`;if(s.scanning&&s.count>0&&Math.random()<.3)loadPicks();}catch(e){$('st').textContent='Server not reachable'}}
+let P={};
 const ban=(c,t,s)=>`<div class="act ${c}"><b>${t}</b><span>${s}</span></div>`;
 function stageTag(a){if(a.stage=='RECENT_BREAKOUT')return'<span class="tag buy">🔥 RECENT BREAKOUT</span>';if(a.stage=='ABOUT_TO_BREAKOUT')return'<span class="tag hold">🎯 GOING TO BREAKOUT</span>';return a.setup?`<span class="tag">${a.setup}</span>`:''}
-function card(a){const i=!Q();return`<div class="card" data-s="${a.sym}"><div class="row"><div><h3>${a.sym} ${a.penny?'<span class="tag hold">🪙 PENNY</span>':''}</h3><div class="sub" style="font-size:12px">${(a.name||'').slice(0,34)}</div></div><div style="text-align:right"><b class="mono px">${f(a.px)}</b><div class="mono ${a.chg>=0?'up':'dn'} cg" style="font-size:12px">${a.chg>=0?'+':''}${a.chg}%</div></div></div>${spark(a.spark)}
-<div class="row" style="gap:4px;margin-top:4px">${stageTag(a)}${a.candle&&a.candle!='Neutral'?`<span class="tag">🕯 ${a.candle}</span>`:''}<span class="tag ${a.score>=65?'buy':'hold'}">Score ${a.score}</span><span class="tag">${i?TFN[TF]:a.p+'% win'}</span></div>
+function card(a){return`<div class="card" data-s="${a.sym}"><div class="row"><div><h3>${a.sym} ${a.etf?'<span class="tag buy">📈 ETF</span>':a.penny?'<span class="tag hold">🪙 PENNY</span>':''}</h3><div class="sub" style="font-size:12px">${(a.name||'').slice(0,34)}</div></div><div style="text-align:right"><b class="mono px">${f(a.px)}</b><div class="mono ${a.chg>=0?'up':'dn'} cg" style="font-size:12px">${a.chg>=0?'+':''}${a.chg}%</div></div></div>${spark(a.spark)}
+<div class="row" style="gap:4px;margin-top:4px">${stageTag(a)}<span class="tag buy">📊 Vol ${fmtVol(a.vol)}</span><span class="tag ${a.st_dir=='UP'?'buy':'sell'}">ST: ${a.st_dir}</span>${a.bb_sq?'<span class="tag hold">⚡ BB SQUEEZE</span>':''}<span class="tag ${a.score>=65?'buy':'hold'}">Score ${a.score}</span><span class="tag">${a.p}% est.</span></div>
 ${ban(a.c||'hold',a.act||a.sig,a.note||'')}
-<div class="plan"><div><b>${f(a.entry)}</b><span>Entry</span></div><div><b class="dn">${f(a.sl)}</b><span>Stop-loss</span></div><div><b class="up">${f(a.t1)}</b><span>Target</span></div></div>
+<div class="plan"><div><b>${f(a.entry)}</b><span>Entry</span></div><div><b class="dn">${f(a.sl)}</b><span>Stop-loss</span></div><div><b class="up">${f(a.t1)}</b><span>Target (${a.days}d)</span></div></div>
 <div class="row mono" style="font-size:13px"><span>Qty ${f(a.qty,0)} · ${inr(a.cost)}</span><span class="up">+${inr(a.gain)}</span><span class="dn">−${inr(a.loss)}</span></div>
 <ul>${(a.why||[]).map(w=>`<li>${w}</li>`).join('')}</ul>
-<div style="margin-top:8px;display:flex;gap:8px">${Q()?`<button onclick="addPick('${a.sym}')">I bought this</button>`:''}<button class="g" onclick="goAn('${a.sym}')">Full Analysis + Fundamentals</button></div></div>`}
-async function loadPicks(){TF=$('tf').value;document.querySelectorAll('.sw').forEach(e=>e.style.display=Q()?'':'none');document.querySelectorAll('.iw').forEach(e=>e.style.display=Q()?'none':'');
-const g=$('goal').value,c=$('cap').value,rk=$('risk').value,cat=$('cat').value,n=$('limit').value;let r;
-try{r=await(await fetch(Q()?`/api/quick?goal=${g}&capital=${c}&days=${TF.slice(1)}&risk=${rk}&minp=${$('minp').value}&cat=${cat}&n=${n}`:`/api/intra?tf=${TF}&goal=${g}&capital=${c}&lev=${$('lev').value}&risk=${rk}`)).json()}catch(e){$('pnote').textContent='Server not reachable. Run python server.py.';return}
+<div style="margin-top:8px;display:flex;gap:8px"><button onclick="addPick('${a.sym}')">I bought this</button><button class="g" onclick="goAn('${a.sym}')">Full Analysis + Fundamentals</button></div></div>`}
+async function loadPicks(){
+const g=$('goal').value,c=$('cap').value,d=$('days').value||5,rk=$('risk').value,cat=$('cat').value,minv=$('minv').value,n=$('limit').value;let r;
+try{r=await(await fetch(`/api/quick?goal=${g}&capital=${c}&days=${d}&risk=${rk}&cat=${cat}&minv=${minv}&n=${n}`)).json()}catch(e){$('pnote').textContent='Server not reachable.';return}
 if(!r.items){$('pnote').textContent='Error: '+(r.error||'unknown');return}
-const it=r.items;$('pnote').innerHTML=it.length?`Showing <b>${it.length} stocks</b> (${$('cat').selectedOptions[0].text}) · Market: <b>${r.market}</b>. Click <b>Full Analysis + Fundamentals</b> on any card for P/E, ROE, Debt &amp; Holding advice.`:'No stocks matched yet. Click <b>Rescan All (Incl. Penny)</b> if you just upgraded to v3, or relax filters.';
+const it=r.items;$('pnote').innerHTML=it.length?`Showing <b>${it.length} setups</b> for <b>${d}-day hold</b> (${$('cat').selectedOptions[0].text} · ${$('minv').selectedOptions[0].text}) · Scanned: <b>${r.scanned}/${r.universe}</b> NSE+ETF. Search any other stock in <b>Analyze</b> tab.`:`No setups matched your filters yet (Scanned ${r.scanned}/${r.universe}). Try lowering Min Volume or click <b>Rescan All</b>.`;
 P={};it.forEach(a=>P[a.sym]=a);$('pgrid').innerHTML=it.map(card).join('')}
 async function live(){const s=[...new Set([...Object.keys(P).slice(0,40),...pos().map(p=>p.sym)])];if(!s.length)return;try{const q=await(await fetch('/api/quotes?s='+s.join(','))).json();q.forEach(x=>{const c=document.querySelector(`#pgrid [data-s="${x.sym}"]`);if(!c)return;c.querySelector('.px').textContent=f(x.px);const g=c.querySelector('.cg');g.textContent=(x.chg>=0?'+':'')+x.chg+'%';g.className='mono cg '+(x.chg>=0?'up':'dn')})}catch(e){}}
 const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const pos=()=>LS.get('td_pos'),hist=()=>LS.get('td_hist'),today=()=>new Date().toDateString();let MON={};
 function addPick(s){const a=P[s];if(!a)return;const p=pos();if(p.some(x=>x.sym==s)){alert(s+' already in My trades.');return}p.push({id:Date.now()+'',sym:s,qty:a.qty,entry:a.entry,sl:a.sl,t1:a.t1,dl:a.dl,t0:Date.now()});LS.set('td_pos',p);renderTr();document.querySelector('[data-t=tr]').click()}
-function addManual(){const s=$('ms').value.trim().toUpperCase(),q=+$('mq').value,e=+$('me').value,sl=+$('msl').value,t=+$('mt').value,n=+$('md').value;if(!s||!q||!e||!sl||!t||sl>=e||t<=e){alert('Fill all fields correctly.');return}let d=new Date();d.setDate(d.getDate()+n+1);d.setHours(15,15,0,0);const p=pos();p.push({id:Date.now()+'',sym:s,qty:q,entry:e,sl,t1:t,dl:d.getTime(),t0:Date.now()});LS.set('td_pos',p);renderTr()}
+function addManual(){const s=$('ms').value.trim().toUpperCase(),q=+$('mq').value,e=+$('me').value,sl=+$('msl').value,t=+$('mt').value,n=+$('md').value||5;if(!s||!q||!e||!sl||!t||sl>=e||t<=e){alert('Fill all fields correctly.');return}let d=new Date();d.setDate(d.getDate()+n);const p=pos();p.push({id:Date.now()+'',sym:s,qty:q,entry:e,sl,t1:t,dl:d.getTime(),t0:Date.now()});LS.set('td_pos',p);renderTr()}
 function sold(id){const p=pos(),x=p.find(y=>y.id==id),m=MON[id];if(!x)return;const v=prompt('Sold at ₹',m&&m.px?m.px.toFixed(2):x.entry);if(!v)return;const sp=+v,hs=hist();hs.unshift({sym:x.sym,qty:x.qty,entry:x.entry,exit:sp,pl:(sp-x.entry)*x.qty,day:today()});LS.set('td_hist',hs.slice(0,200));LS.set('td_pos',p.filter(y=>y.id!=id));renderTr()}
 function rm(id){LS.set('td_pos',pos().filter(y=>y.id!=id));renderTr()}
-function renderTr(){const p=pos(),hs=hist(),td=hs.filter(h=>h.day==today()),booked=td.reduce((s,h)=>s+h.pl,0),open=p.reduce((s,x)=>s+((MON[x.id]&&MON[x.id].pl)||0),0),goal=+$('goal').value;
+function renderTr(){const p=pos(),hs=hist(),td=hs.filter(h=>h.day==today()),booked=td.reduce((s,h)=>s+h.pl,0),open=p.reduce((s,x)=>s+((MON[x.id]&&MON[x.id].pl)||0),0);
 $('tcount').textContent=p.length?'('+p.length+')':'';
-$('trsum').innerHTML=`<div class="bigplan"><div><span class="mut">Booked today</span><b class="${booked>=0?'up':'dn'}">${inr(booked)}</b></div><div><span class="mut">Open P&amp;L</span><b class="${open>=0?'up':'dn'}">${inr(open)}</b></div><div><span class="mut">Goal</span><b>${inr(goal)}</b></div></div>`;
+$('trsum').innerHTML=`<div class="bigplan"><div><span class="mut">Booked today</span><b class="${booked>=0?'up':'dn'}">${inr(booked)}</b></div><div><span class="mut">Open P&amp;L</span><b class="${open>=0?'up':'dn'}">${inr(open)}</b></div></div>`;
 $('trlist').innerHTML=p.length?p.map(x=>{const m=MON[x.id]||{};return`<div class="card"><div class="row"><h3>${x.sym}</h3><b class="mono">${m.px?f(m.px):'…'}</b></div>${ban(m.lvl||'hold',m.act||'CHECKING…',m.why||'')}
 <div class="plan"><div><b class="dn">${f(x.sl)}</b><span>Stop</span></div><div><b class="up">${f(x.t1)}</b><span>Target</span></div><div><b>${x.qty}</b><span>Qty</span></div></div>
 <div style="margin-top:8px;display:flex;gap:8px"><button onclick="sold('${x.id}')">I sold it</button><button class="g" onclick="rm('${x.id}')">Remove</button></div></div>`}).join(''):'<div class="note">No open trades.</div>';
 $('trhist').innerHTML=hs.slice(0,12).map(h=>`<div class="row mono" style="font-size:13px"><span>${h.day.slice(4,10)} · ${h.sym} ${h.qty}×${f(h.entry)}→${f(h.exit)}</span><span class="${h.pl>=0?'up':'dn'}">${inr(h.pl)}</span></div>`).join('')||'<span class="mut">None yet.</span>'}
 async function watch(){const p=pos();if(!p.length)return;try{const r=await(await fetch('/api/monitor?p='+encodeURIComponent(JSON.stringify(p)))).json();if(Array.isArray(r)){r.forEach(m=>MON[m.id]=m);renderTr()}}catch(e){}}
-function goAn(s){document.querySelector('[data-t=an]').click();$('q').value=s;analyze()}
-let tm;$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(async()=>{const v=$('q').value;if(v.length<2){$('ac').classList.add('hide');return}const r=await(await fetch('/api/search?q='+encodeURIComponent(v))).json();$('ac').innerHTML=r.map(x=>`<div data-s="${x.sym}"><b class="mono">${x.sym}</b> <span class="mut">${x.name.slice(0,32)}</span></div>`).join('');$('ac').classList.toggle('hide',!r.length);$('ac').querySelectorAll('div').forEach(d=>d.onclick=()=>{$('q').value=d.dataset.s;$('ac').classList.add('hide')})},250)};
+function goAn(s){document.querySelector('[data-t=an]').click();$('q').value=s;$('adays').value=$('days').value||5;analyze()}
+let tm;$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(async()=>{const v=$('q').value;if(v.length<2){$('ac').classList.add('hide');return}const r=await(await fetch('/api/search?q='+encodeURIComponent(v))).json();$('ac').innerHTML=r.map(x=>`<div data-s="${x.sym}"><b class="mono">${x.sym}</b> ${x.etf?'<span class="tag buy">ETF</span>':''} <span class="mut">${x.name.slice(0,30)}</span></div>`).join('');$('ac').classList.toggle('hide',!r.length);$('ac').querySelectorAll('div').forEach(d=>d.onclick=()=>{$('q').value=d.dataset.s;$('ac').classList.add('hide')})},220)};
 const pct=v=>v==null?'–':(v*100).toFixed(1)+'%';
-async function analyze(){const s=$('q').value.trim();if(!s)return;$('aout').innerHTML='<div class="note">Analyzing technicals, candlesticks &amp; fundamentals…</div>';
-const r=await fetch(`/api/analyze?symbol=${encodeURIComponent(s)}${$('avg').value?`&avg=${$('avg').value}&qty=${$('qty').value||1}`:''}`);const a=await r.json();if(a.error){$('aout').innerHTML=`<div class="note">Error: ${a.error}</div>`;return}
-const vc=a.verdict.includes('BUY')?'buy':a.verdict.includes('HOLD')?'hold':'sell',fu=a.fund,h=a.holding;
-$('aout').innerHTML=`<div class="card"><div class="row"><div><h2>${a.name}</h2><span class="mono mut">${a.sym} · NSE ${a.penny?'· 🪙 PENNY':''}</span></div><div style="text-align:right"><b class="mono" style="font-size:24px">₹${f(a.px)}</b><div class="${a.chg>=0?'up':'dn'} mono">${a.chg>=0?'+':''}${a.chg}%</div></div></div>${spark(a.spark)}
-<p><span class="tag ${vc}" style="font-size:14px">${a.verdict}</span> ${stageTag(a)} <span class="tag">🕯 ${a.candle}</span> <span class="tag">Tech Score ${a.score}/100</span> ${fu&&fu.grade?`<span class="tag ${fu.fscore>=58?'buy':'hold'}">Fundamentals: ${fu.grade}</span>`:''}</p>
+async function analyze(){const s=$('q').value.trim();if(!s)return;$('aout').innerHTML='<div class="note">Fetching live chart, MACD, SuperTrend, BB Squeeze &amp; Fundamentals…</div>';
+const r=await fetch(`/api/analyze?symbol=${encodeURIComponent(s)}&days=${$('adays').value||10}${$('avg').value?`&avg=${$('avg').value}&qty=${$('qty').value||1}`:''}`);const a=await r.json();if(a.error){$('aout').innerHTML=`<div class="note">Error: ${a.error}</div>`;return}
+const vc=a.verdict.includes('BUY')?'buy':a.verdict.includes('HOLD')?'hold':'sell',fu=a.fund,h=a.holding,cz=a.custom_hz;
+$('aout').innerHTML=`<div class="card"><div class="row"><div><h2>${a.name}</h2><span class="mono mut">${a.sym} · NSE ${a.etf?'· 📈 ETF':a.penny?'· 🪙 PENNY':''}</span></div><div style="text-align:right"><b class="mono" style="font-size:24px">₹${f(a.px)}</b><div class="${a.chg>=0?'up':'dn'} mono">${a.chg>=0?'+':''}${a.chg}%</div></div></div>${spark(a.spark)}
+<p><span class="tag ${vc}" style="font-size:14px">${a.verdict}</span> ${stageTag(a)} <span class="tag buy">📊 Vol ${fmtVol(a.vol)}</span> <span class="tag ${a.st_dir=='UP'?'buy':'sell'}">SuperTrend: ${a.st_dir} (${f(a.st_val)})</span> <span class="tag">MACD: ${a.macd_sig}</span> ${a.bb_sq?'<span class="tag hold">⚡ BB Squeeze</span>':''} <span class="tag">🕯 ${a.candle}</span></p>
 ${h?`<div class="note"><b>Your holding: ${h.action}</b> (P/L ${h.pl_pct}% = ₹${f(h.pl_amt,0)})<ul>${h.notes.map(n=>`<li>${n}</li>`).join('')}</ul></div>`:''}
 ${ban(a.signal=='BUY'?'buy':a.signal=='SELL'?'sell':'hold',a.act,a.status)}
-<div class="plan"><div><b>${f(a.entry)}</b><span>Entry</span></div><div><b class="dn">${f(a.sl)}</b><span>Stop-loss</span></div><div><b class="up">${f(a.t1)} / ${f(a.t2)}</b><span>T1 / T2 (≤3d)</span></div></div>
-${a.warn?`<div class="note">${a.warn}</div>`:''}
-<h3 style="margin-top:12px">Technical &amp; Candlestick Reasons</h3><ul>${(a.why||[]).map(w=>`<li>${w}</li>`).join('')}<li>Support ${f(a.sup)} · 20d High ${f(a.h20)} · 52w ${f(a.l52)}–${f(a.h52)} · Vol ${a.vr}x · RSI ${a.rsi} · Turnover ₹${a.turn} Cr</li></ul>
-<h3 style="margin-top:12px">Fundamentals</h3>${fu?`<div class="bigplan"><div><span class="mut">Grade</span><b>${fu.grade||'–'}</b></div><div><span class="mut">P/E</span><b>${f(fu.pe,1)}</b></div><div><span class="mut">ROE</span><b>${pct(fu.roe)}</b></div><div><span class="mut">Rev Growth</span><b>${pct(fu.rev_growth)}</b></div><div><span class="mut">Margin</span><b>${pct(fu.margin)}</b></div><div><span class="mut">Debt/Eq</span><b>${f(fu.debt_eq,0)}</b></div><div><span class="mut">Mkt Cap</span><b>₹${f(fu.mcap/1e7,0)} Cr</b></div><div><span class="mut">Sector</span><b style="font-size:13px">${fu.sector||'–'}</b></div></div>`:'<div class="mut">Fundamentals unavailable for this ticker right now.</div>'}
+<div class="plan"><div><b>${f(a.entry)}</b><span>Entry</span></div><div><b class="dn">${f(cz.sl)}</b><span>${cz.N}-Day Stop</span></div><div><b class="up">${f(cz.t)} (+${cz.pct}%)</b><span>${cz.N}-Day Target (${cz.dl})</span></div></div>
+<h3 style="margin-top:12px">Technical &amp; Indicator Analysis (Score ${a.score}/100)</h3><ul>${(a.why||[]).map(w=>`<li>${w}</li>`).join('')}<li>EMA9 ${f(a.e9)} · EMA20 ${f(a.e20)} · EMA50 ${f(a.e50)} · RSI ${a.rsi} · ADX ${a.adx} · Vol ${fmtVol(a.vol)} (${a.vr}x avg)</li></ul>
+${!a.etf?`<h3 style="margin-top:14px">Fundamental "Why to Buy" &amp; Risks ${fu&&fu.grade?`(${fu.grade})`:''}</h3>
+${fu?`${fu.pros&&fu.pros.length?`<div class="note" style="border-color:var(--up)"><b>✅ Why to Buy (Strengths):</b><ul>${fu.pros.map(p=>`<li>${p}</li>`).join('')}</ul></div>`:''}
+${fu.cons&&fu.cons.length?`<div class="note" style="border-color:var(--dn)"><b>⚠️ Risks to Watch:</b><ul>${fu.cons.map(c=>`<li>${c}</li>`).join('')}</ul></div>`:''}
+<div class="bigplan"><div><span class="mut">P/E / Fwd</span><b>${f(fu.pe,1)} / ${f(fu.fpe,1)}</b></div><div><span class="mut">ROE</span><b>${pct(fu.roe)}</b></div><div><span class="mut">Rev Growth</span><b>${pct(fu.rev_growth)}</b></div><div><span class="mut">Earn Growth</span><b>${pct(fu.earn_growth)}</b></div><div><span class="mut">Net / Op Mgn</span><b>${pct(fu.margin)} / ${pct(fu.op_margin)}</b></div><div><span class="mut">Debt / Eq</span><b>${f(fu.debt_eq,0)}%</b></div><div><span class="mut">Curr Ratio</span><b>${f(fu.curr_ratio,2)}x</b></div><div><span class="mut">Mkt Cap</span><b>₹${f(fu.mcap/1e7,0)} Cr</b></div></div>`:'<div class="mut">Fundamentals unavailable for this symbol right now.</div>'}`:'<div class="note"><b>ETF Note:</b> ETFs track an underlying index/commodity basket, so single-company P/E and ROE do not apply. Focus on Trend, SuperTrend, Volume &amp; MACD above.</div>'}
 </div>`}
 const rs=n=>'₹'+f(n,2);
 async function loadFno(){const q=`goal=${$('fg').value}&capital=${$('fc').value}&risk=${$('fr').value}&lotN=${$('lotN').value}&lotB=${$('lotB').value}`;let d;
 try{d=await(await fetch('/api/fno?'+q)).json()}catch(e){$('fnote').textContent='Server not reachable.';return}
-$('fnote').innerHTML=(d.live?'<b class="up">Live NSE option chain.</b>':'<b class="dn">Estimated premiums from India VIX.</b>')+' Market: <b>'+d.market+'</b>.';
+$('fnote').innerHTML='Estimated premiums from India VIX · Market: <b>'+d.market+'</b>.';
 $('fout').innerHTML=Object.entries(d.indices).map(([n,x])=>{if(x.error)return`<div class="card"><h3>${n}</h3><div class="mut">${x.error}</div></div>`;
-const c=x.score>=3?'buy':x.score<=-3?'sell':'hold';
-return`<div class="card" style="margin-bottom:12px"><div class="row"><h2>${n}</h2><b class="mono" style="font-size:20px">${f(x.px)} (${x.chg>=0?'+':''}${x.chg}%)</b></div>${spark(x.spark)}${ban(c,x.prim?`BUY ${x.prim}`:'NO CLEAR SIDE',`${x.bias} · score ${x.score} · lot ${x.lot} · VIX ${x.vix}`)}
-<div class="grid">${x.expiries.slice(0,2).map(e=>`<div class="card"><b>${e.date}</b> (${e.dte}d)<br>CE ${e.trades.CE.strike}: ${e.trades.CE.act} @ ${rs(e.trades.CE.entry)} (SL ${rs(e.trades.CE.p_sl)} / T1 ${rs(e.trades.CE.p_t1)})<br>PE ${e.trades.PE.strike}: ${e.trades.PE.act} @ ${rs(e.trades.PE.entry)} (SL ${rs(e.trades.PE.p_sl)} / T1 ${rs(e.trades.PE.p_t1)})</div>`).join('')}</div></div>`}).join('')}
-status();loadPicks();renderTr();watch();setInterval(status,4000);setInterval(live,8000);setInterval(watch,6000);
+const c=x.score>=2?'buy':x.score<=-2?'sell':'hold';
+return`<div class="card" style="margin-bottom:12px"><div class="row"><h2>${n}</h2><b class="mono" style="font-size:20px">${f(x.px)} (${x.chg>=0?'+':''}${x.chg}%)</b></div>${spark(x.spark)}${ban(c,x.prim?`BUY ${x.prim}`:'NO CLEAR SIDE',`${x.bias} · lot ${x.lot} · VIX ${x.vix}`)}
+<div class="grid">${x.expiries.map(e=>`<div class="card"><b>${e.date}</b> (${e.dte}d)<br>CE ${e.trades.CE.strike}: ${e.trades.CE.act} @ ${rs(e.trades.CE.entry)} (SL ${rs(e.trades.CE.p_sl)} / T1 ${rs(e.trades.CE.p_t1)})<br>PE ${e.trades.PE.strike}: ${e.trades.PE.act} @ ${rs(e.trades.PE.entry)} (SL ${rs(e.trades.PE.p_sl)} / T1 ${rs(e.trades.PE.p_t1)})</div>`).join('')}</div></div>`}).join('')}
+status();loadPicks();renderTr();watch();setInterval(status,4000);setInterval(live,10000);setInterval(watch,8000);
 </script></body></html>
