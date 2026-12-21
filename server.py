@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TradeDesk Pro v4.1 – Full NSE + BSE (.BO) Support, Manual Days, MACD/SuperTrend/BB Squeeze, Deep Fundamentals & 30 ETFs.
+"""TradeDesk Pro v5.0 – Full NSE + BSE (.BO) Support, Manual Days, MACD/SuperTrend/BB Squeeze, Deep Fundamentals & 30 ETFs.
 No installs needed (Python 3.8+). Run: python server.py -> open http://localhost:8765
 """
 import json, os, time, math, csv, io, gzip, threading, http.client, urllib.request, urllib.parse, http.cookiejar
@@ -10,8 +10,11 @@ from datetime import datetime, timezone, timedelta
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 IST = timezone(timedelta(hours=5, minutes=30))
+CHART_RANGE = "6mo"      # same range for Picks scan AND Analyze, so both tabs see identical candles
+LIVE_TTL = 15            # seconds a live price counts as fresh while the market is open
 S = {"universe": [], "scan": {}, "progress": [0, 0], "updated": None, "scanning": False}
 QC = {}; SKIP = {}; FC = {}
+S["live"] = {}; S["watch"] = {}
 _tl = threading.local()
 
 # BSE-only popular stocks (add more .BO tickers here anytime)
@@ -239,6 +242,71 @@ def detect_candles(op, hi, lo, cl):
 def sl_mult_for_days(N):
     return round(min(3.8, 0.65 + 0.45 * math.sqrt(max(1, N))), 2)
 
+
+def rt(x, t=0.05):
+    """Round a price to the exchange tick (0.05 for stocks, 0.01 for ETFs)."""
+    return round(round(x / t) * t, 2)
+
+def trade_plan(sym, px, a, N, sig=None):
+    """SINGLE source of truth for entry / stop / targets. Used by Picks AND Analyze,
+    so one stock can never show two different targets again.
+    Stop = swing structure, clamped between 0.8 ATR and the N-day ATR multiple.
+    T1 = 1.8R, T2 = 3R. Everything rounded to the tick size."""
+    sig = sig or a.get("signal", "WAIT")
+    atr = a.get("atr") or px * 0.02
+    t = 0.01 if sym in ETF_SET else 0.05
+    mult = sl_mult_for_days(N)
+    short = (sig == "SELL")
+    entry = px
+    h20 = a.get("h20") or 0
+    if (not short) and a.get("stage") == "ABOUT_TO_BREAKOUT" and h20 and px < h20 * 1.002:
+        entry = h20 * 1.002                      # buy-stop just above resistance
+    l5, h5 = a.get("l5"), a.get("h5")
+    if short and h5: struct = (h5 + 0.2 * atr) - entry
+    elif (not short) and l5: struct = entry - (l5 - 0.2 * atr)
+    else: struct = None
+    risk = mult * atr if struct is None else max(0.8 * atr, min(struct, mult * atr))
+    risk = max(risk, t * 2)
+    g = -1 if short else 1
+    ent = rt(entry, t)
+    sl = rt(max(0.05, entry - g * risk), t)
+    t1 = rt(max(0.05, entry + g * 1.8 * risk), t)
+    t2 = rt(max(0.05, entry + g * 3.0 * risk), t)
+    real_risk = abs(ent - sl) or risk
+    return dict(entry=ent, sl=sl, t1=t1, t2=t2, risk=round(real_risk, 2), mult=mult, tick=t)
+
+def base_rate(hist, N, risk_pct, short=False, rr=1.8, maxbars=40):
+    """Honest empirical base rate for THIS stock: from every past close, did a +1.8R target
+    get hit before a -1R stop within N bars? (same-bar hit counts as a LOSS = conservative).
+    It measures the plan's geometry on this stock's own volatility; it is not a forecast."""
+    if not hist or len(hist) < 40 or not risk_pct or risk_pct <= 0: return None
+    L = max(1, min(int(N), maxbars)); w = l = to = 0
+    for i in range(len(hist) - L - 1):
+        c0 = hist[i][2]
+        sl = c0 * (1 + risk_pct) if short else c0 * (1 - risk_pct)
+        tp = c0 * (1 - rr * risk_pct) if short else c0 * (1 + rr * risk_pct)
+        res = 0
+        for h, lo, c in hist[i + 1:i + 1 + L]:
+            hit_sl = (h >= sl) if short else (lo <= sl)
+            hit_tp = (lo <= tp) if short else (h >= tp)
+            if hit_sl: res = -1; break
+            if hit_tp: res = 1; break
+        if res == 1: w += 1
+        elif res == -1: l += 1
+        else: to += 1
+    n = w + l + to
+    if n < 25: return None
+    return {"win": round(100 * w / n), "loss": round(100 * l / n), "timeout": round(100 * to / n),
+            "n": n, "exp_r": round((w * rr - l) / n, 2), "be": round(100 / (1 + rr)), "bars": L}
+
+def vol_profile(last_ts):
+    """Fraction of a normal day's volume that should have traded by now (U-shaped intraday curve).
+    Fixes the old bug where 11:00 AM volume was compared with FULL-day average volume."""
+    n = datetime.now(IST); m = n.hour * 60 + n.minute
+    if n.weekday() >= 5 or not (555 <= m < 930): return 1.0
+    if datetime.fromtimestamp(last_ts, IST).date() != n.date(): return 1.0
+    return max(0.12, min(1.0, ((m - 555) / 375) ** 0.6))
+
 def next_bday(d):
     d += timedelta(days=1)
     while d.weekday() >= 5: d += timedelta(days=1)
@@ -274,7 +342,7 @@ def analyze(sym, meta, cd):
     h5 = max(hi[-6:-1]) if len(hi) > 6 else max(hi)
     avgv = sum(vo[-21:-1])/20 if len(vo) > 21 else (sum(vo)/len(vo) if vo else 1)
     cur_vol = int(vo[-1]) if vo else 0
-    vr = (cur_vol / avgv) if avgv else 1.0
+    vr = min(8.0, cur_vol / (avgv * vol_profile(cd[-1][0]))) if avgv else 1.0   # time-of-day adjusted
     turnover = avgv * px
     prev = cl[-2] if len(cl) > 1 else px
     chg = (px - prev)/prev*100 if prev else 0
@@ -326,11 +394,8 @@ def analyze(sym, meta, cd):
         sc = 22
     sc = max(0, min(100, sc))
 
-    risk = min(max(px - (l5 - 0.2*atr), 0.8*atr), 2.4*atr) if signal != "SELL" else min(max((h5 + 0.2*atr) - px, 0.8*atr), 2.4*atr)
-    entry = px if stage != "ABOUT_TO_BREAKOUT" else h20*1.002
-    sl = max(0.05, entry - risk) if signal != "SELL" else entry + risk
-    t1 = entry + 1.8*risk if signal != "SELL" else max(0.05, entry - 1.8*risk)
-    t2 = entry + 3.0*risk if signal != "SELL" else max(0.05, entry - 3.0*risk)
+    plan = trade_plan(sym, px, dict(atr=atr, h20=h20, l5=l5, h5=h5, stage=stage), 5, signal)
+    entry, sl, t1, t2 = plan["entry"], plan["sl"], plan["t1"], plan["t2"]
     act = ("BUY NOW" if sc >= 55 and stage != "ABOUT_TO_BREAKOUT" else f"BUY ABOVE {entry:.2f}" if sc >= 52 else "WATCH") if signal == "BUY" else ("SELL NOW" if signal == "SELL" and sc >= 55 else "NO TRADE")
     status = f"{setup} · SuperTrend {st_dir} · MACD {macd_state}"
 
@@ -340,7 +405,8 @@ def analyze(sym, meta, cd):
         macd_l=macd_l, macd_s=macd_s, macd_sig=macd_state, st_dir=st_dir, st_val=st_val, bb_sq=bb_sq, bb_bw=bb_bw,
         setup=setup, stage=stage, candle=candle_name, penny=(px <= 50 and not is_etf), etf=is_etf,
         signal=signal, act=act, status=status,
-        entry=round(entry,2), sl=round(sl,2), t1=round(t1,2), t2=round(t2,2),
+        entry=entry, sl=sl, t1=t1, t2=t2, l5=round(l5,2), h5=round(h5,2), mt=meta.get("regularMarketTime"),
+        hist=[[round(hi[i],2), round(lo[i],2), round(cl[i],2)] for i in range(max(0, len(cl)-130), len(cl))],
         e9=round(e9,2), e20=round(e20,2), e50=round(e50,2), h20=round(h20,2), sup=round(l20,2),
         h52=round(h52,2), l52=round(l52,2), turn=round(turnover/1e7,3),
         why=why, spark=[round(x,2) for x in cl[-40:]]
@@ -349,14 +415,19 @@ def analyze(sym, meta, cd):
 def scan_one(item):
     sym = item[0]
     try:
-        m, cd = chart(sym, "1y"); a = analyze(sym, m, cd)
+        m, cd = chart(sym, CHART_RANGE); a = analyze(sym, m, cd)
         if a and a["px"] >= 1.0:
-            a["name"] = item[1]; S["scan"][sym] = a; SKIP.pop(sym, None)
+            a["name"] = item[1]
+            if a.get("score", 0) < 40: a.pop("hist", None)      # keep cache small: history only for real candidates
+            S["scan"][sym] = a; SKIP.pop(sym, None)
+            lv = S["live"].get(sym)
+            if not lv or time.time() - lv["t"] > 5:
+                S["live"][sym] = {"sym": sym, "px": a["px"], "chg": a["chg"], "t": time.time(), "mt": m.get("regularMarketTime"), "src": "scan"}
     except KeyError:
         SKIP[sym] = time.time()
     except Exception:
         pass
-    S["progress"][0] += 1
+    if S["scanning"]: S["progress"][0] += 1
 
 def scan_all(subset=None, force_full=False):
     if S["scanning"]: return
@@ -366,7 +437,7 @@ def scan_all(subset=None, force_full=False):
         if not S["universe"]: S["universe"] = load_universe()
         now = time.time()
         todo = subset or [u for u in S["universe"] if now - SKIP.get(u[0], 0) > 7 * 86400]
-        todo.sort(key=lambda u: (u[0] not in BSE_SET, u[0] not in ETF_SET, u[0] not in S["scan"]))
+        todo.sort(key=lambda u: (u[0] not in BSE_SET, u[0] not in ETF_SET, -(S["scan"].get(u[0], {}).get("turn", 0.3))))
         S["progress"] = [0, len(todo)]
         with ThreadPoolExecutor(12) as ex: list(ex.map(scan_one, todo))
         S["updated"] = datetime.now(IST).strftime("%d %b %H:%M IST"); S["scan_ts"] = time.time(); save_cache()
@@ -384,7 +455,6 @@ def scanner_loop():
         if need_scan(): scan_all()
         time.sleep(300)
 
-S["live"] = {}; S["watch"] = {}
 _cj = http.cookiejar.CookieJar(); _op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(_cj)); _crumb = [None]
 def _crumb_get():
     if not _crumb[0]:
@@ -393,21 +463,59 @@ def _crumb_get():
         _crumb[0] = _op.open(urllib.request.Request("https://query1.finance.yahoo.com/v1/test/getcrumb", headers=UA), timeout=8).read().decode()
     return _crumb[0]
 
+_v7_block = [0.0]
+_POOL = ThreadPoolExecutor(16)      # long-lived pool -> keep-alive HTTPS connections get reused (faster)
+
 def bquote(syms):
+    """Fast batch quote (40 symbols/request). Needs a Yahoo crumb, which fails often;
+    after 3 failures it is paused for 2 min so we go straight to the reliable chart fallback."""
+    if time.time() < _v7_block[0]: raise RuntimeError("v7 paused")
     formatted = [x if (x.endswith(".NS") or x.endswith(".BO")) else x + ".NS" for x in syms]
-    u = "https://query1.finance.yahoo.com/v7/finance/quote?symbols=" + urllib.parse.quote(",".join(formatted)) + "&crumb=" + urllib.parse.quote(_crumb_get())
-    for r in json.loads(_op.open(urllib.request.Request(u, headers=UA), timeout=8).read())["quoteResponse"]["result"]:
+    try:
+        u = "https://query1.finance.yahoo.com/v7/finance/quote?symbols=" + urllib.parse.quote(",".join(formatted)) + "&crumb=" + urllib.parse.quote(_crumb_get())
+        data = json.loads(_op.open(urllib.request.Request(u, headers=UA), timeout=6).read())["quoteResponse"]["result"]
+    except Exception:
+        _crumb[0] = None; S["v7_fail"] = S.get("v7_fail", 0) + 1
+        if S["v7_fail"] >= 3: _v7_block[0] = time.time() + 120; S["v7_fail"] = 0
+        raise
+    S["v7_fail"] = 0
+    for r in data:
         if r.get("regularMarketPrice"):
-            raw_sym = r["symbol"]
-            key = raw_sym if raw_sym.endswith(".BO") else raw_sym[:-3]
-            S["live"][key] = {"sym": key, "px": r["regularMarketPrice"], "chg": round(r.get("regularMarketChangePercent") or 0, 2), "t": time.time()}
+            raw_sym = r["symbol"]; key = raw_sym if raw_sym.endswith(".BO") else raw_sym[:-3]
+            S["live"][key] = {"sym": key, "px": r["regularMarketPrice"], "chg": round(r.get("regularMarketChangePercent") or 0, 2),
+                              "t": time.time(), "mt": r.get("regularMarketTime"), "src": "quote"}
+
+def live_one(sym):
+    """Crumb-free fallback: price from the chart API (same source the Analyze tab uses)."""
+    for t in ([sym] if sym.endswith((".NS", ".BO")) else [sym + ".NS", sym + ".BO"]):
+        try:
+            m, cd = chart(t, "5d", "1d"); px = m.get("regularMarketPrice")
+            if not px or not cd: continue
+            mt = m.get("regularMarketTime") or cd[-1][0]
+            same = datetime.fromtimestamp(cd[-1][0], IST).date() == datetime.fromtimestamp(mt, IST).date()
+            pc = cd[-2][4] if (same and len(cd) > 1) else cd[-1][4]
+            S["live"][sym] = {"sym": sym, "px": px, "chg": round((px - pc) / pc * 100, 2) if pc else 0, "t": time.time(), "mt": mt, "src": "chart"}
+            return
+        except Exception:
+            continue
 
 def live_update(syms):
-    syms = list(dict.fromkeys(syms)); ch = [syms[i:i + 40] for i in range(0, len(syms), 40)]
+    syms = list(dict.fromkeys(syms))
+    if not syms: return
+    t0 = time.time()
     def one(c):
         try: bquote(c)
-        except Exception: _crumb[0] = None
-    with ThreadPoolExecutor(6) as ex: list(ex.map(one, ch))
+        except Exception: pass
+    list(_POOL.map(one, [syms[i:i + 40] for i in range(0, len(syms), 40)]))
+    miss = [x for x in syms if x not in S["live"] or S["live"][x]["t"] < t0]
+    if miss: list(_POOL.map(live_one, miss[:150]))
+
+def ensure_live(syms, max_age=LIVE_TTL):
+    """Make sure every symbol has a price younger than max_age seconds BEFORE we show it."""
+    now = time.time()
+    need = [x for x in syms if x not in S["live"] or now - S["live"][x]["t"] > max_age]
+    if need: live_update(need)
+    return {x: S["live"][x] for x in syms if x in S["live"]}
 
 def price_loop():
     while True:
@@ -417,14 +525,29 @@ def price_loop():
             syms = [a["sym"] for a in hl] + [x for x, t in S["watch"].items() if now - t < 180]
             if syms: live_update(syms)
         except Exception: pass
-        time.sleep(10 if market_state() == "OPEN" else 60)
+        time.sleep(8 if market_state() == "OPEN" else 120)
+
+def refresh_loop():
+    """During market hours re-analyse the best 150 candidates every 5 min with fresh candles,
+    so signals, volume ratio and breakout stage are not stuck at yesterday's scan."""
+    while True:
+        try:
+            if market_state() == "OPEN" and not S["scanning"] and S["scan"]:
+                top = sorted(S["scan"].values(), key=lambda a: (-a.get("score", 0), -a.get("avgv", 0)))[:150]
+                list(_POOL.map(scan_one, [(a["sym"], a.get("name", "")) for a in top]))
+                S["updated"] = datetime.now(IST).strftime("%d %b %H:%M IST") + " (intraday refresh)"
+        except Exception: pass
+        time.sleep(300)
 
 def quote(sym, idx=False):
     k = (sym, idx)
     if k in QC and time.time() - QC[k][0] < 8: return QC[k][1]
     m, cd = chart(sym, "5d", "1d", idx)
-    px = m.get("regularMarketPrice"); pc = m.get("chartPreviousClose") or cd[-2][4]
-    q = {"sym": sym, "px": px, "chg": round((px - pc) / pc * 100, 2), "ts": m.get("regularMarketTime")}
+    px = m.get("regularMarketPrice") or cd[-1][4]
+    mt = m.get("regularMarketTime") or cd[-1][0]
+    same = datetime.fromtimestamp(cd[-1][0], IST).date() == datetime.fromtimestamp(mt, IST).date()
+    pc = cd[-2][4] if (same and len(cd) > 1) else cd[-1][4]     # old code used chartPreviousClose = 5-DAY-old close
+    q = {"sym": sym, "px": px, "chg": round((px - pc) / pc * 100, 2), "ts": mt}
     QC[k] = (time.time(), q); return q
 
 def grade_fundamentals(f, px):
@@ -519,52 +642,83 @@ def holding_advice(a, avg, qty):
 
 def quick_list(goal, cap, N, rk, cat="all", minv=100000, n=50):
     N = max(1, min(180, int(N)))
-    dl = deadline(N); mk = market_state(); res = []
+    dl = deadline(N); mk = market_state(); is_open = (mk == "OPEN"); now = time.time()
     cands = sorted(S["scan"].values(), key=lambda a: (-(a.get("stage") in ("RECENT_BREAKOUT", "ABOUT_TO_BREAKOUT")), -(a.get("signal") == "BUY"), -a.get("score", 0), -a.get("vol", 0)))
-    sl_mult = sl_mult_for_days(N)
+    # ---- pass 1: cheap filters on cached data ----
+    pre = []
     for a in cands:
-        px_base = a.get("px", 0); cur_vol = a.get("vol", 0)
+        px_base = a.get("px", 0); liq = a.get("avgv") or a.get("vol", 0)
         if cat == "etf" and not a.get("etf"): continue
         if cat == "penny" and not a.get("penny"): continue
         if cat == "small" and px_base > 200: continue
         if cat == "breakout" and a.get("stage") != "RECENT_BREAKOUT": continue
         if cat == "near" and a.get("stage") != "ABOUT_TO_BREAKOUT": continue
-        if cat != "etf" and minv > 0 and cur_vol < minv: continue
-        if cat == "etf" and minv > 0 and cur_vol < min(minv, 50000): continue
+        if cat != "etf" and minv > 0 and liq < minv: continue          # liquidity = avg daily volume (not half-a-day volume)
+        if cat == "etf" and minv > 0 and liq < min(minv, 50000): continue
         if a.get("rsi", 50) > 82: continue
-        lv = S["live"].get(a["sym"]); px = lv["px"] if lv else px_base; chg = lv["chg"] if lv else a.get("chg", 0)
-        if px is None or px < 1.0: continue
-        if cat != "etf" and a.get("signal") != "SELL" and px < a.get("e50", px) * 0.96: continue
-        atr = a.get("atr") or px * 0.02
-        sd = sl_mult * atr
-        qty = max(1, int(min(cap // px, cap * rk / 100 // max(sd, 0.01)))) if cap >= px else 0
+        if a.get("signal", "WAIT") == "WAIT" and a.get("score", 0) < 40 and cat != "etf": continue
+        pre.append(a)
+        if len(pre) >= max(60, n * 3): break
+    # ---- fetch FRESH live prices for all of them before showing anything ----
+    syms = [a["sym"] for a in pre]
+    for x in syms: S["watch"][x] = now                                    # keeps them refreshed in the background
+    ttl = LIVE_TTL if is_open else 300
+    ensure_live(syms, ttl); now = time.time()
+    fresh_limit = ttl * 4 if is_open else 1800
+    res = []; nfresh = 0
+    for a in pre:
+        sym = a["sym"]; lv = S["live"].get(sym)
+        age = (now - lv["t"]) if lv else None
+        stale = (lv is None) or age > fresh_limit
+        px = lv["px"] if lv else a.get("px"); chg = lv["chg"] if lv else a.get("chg", 0)
+        if not px or px < 1.0: continue
+        if not stale: nfresh += 1
+        sig = a.get("signal", "WAIT"); atr = a.get("atr") or px * 0.02; ref = a.get("px") or px
+        e50 = a.get("e50") or 0
+        # ---- re-validate the cached setup against the live price ----
+        if sig == "BUY" and e50 and px < e50: continue                    # trend broke since the scan
+        if sig == "SELL" and e50 and px > e50: continue
+        if sig == "WAIT" and e50 and px < e50 * 0.96: continue
+        stage = a.get("stage", "NONE"); setup = a.get("setup", "")
+        if sig == "BUY" and stage == "ABOUT_TO_BREAKOUT" and a.get("h20") and px > a["h20"]:
+            stage, setup = "RECENT_BREAKOUT", "Recent Breakout"
+        ext = (px - ref) / atr if atr else 0
+        warn = None
+        if sig == "BUY" and ext > 1.0: warn = f"Already up {ext:.1f} ATR since scan - do not chase, wait for a dip"
+        elif sig == "SELL" and ext < -1.0: warn = f"Already down {abs(ext):.1f} ATR since scan - do not chase"
+        elif sig == "BUY" and ext < -1.0: warn = f"Fell {abs(ext):.1f} ATR since scan - setup weakening"
+        plan = trade_plan(sym, px, dict(a, stage=stage), N, sig)
+        ent, risk_ps = plan["entry"], plan["risk"]
+        qty = int(min(cap // ent, (cap * rk / 100) // max(risk_ps, 0.01))) if cap >= ent else 0
         if qty < 1: continue
-        need = goal / qty
-        sig = a.get("signal", "WAIT")
-        if sig == "WAIT" and a.get("score", 0) < 40 and cat != "etf": continue
-        expected_range = atr * math.sqrt(N) * 1.1
-        ratio = need / max(expected_range, 0.01)
-        p_est = max(25, min(85, round(78 - 22 * max(0, ratio - 0.5))))
-        if mk != "OPEN": act, c, note = "PLAN FOR NEXT SESSION", "hold", a.get("status")
-        elif sig == "BUY": act, c, note = a.get("act", "BUY NOW"), "buy", a.get("status")
-        elif sig == "SELL": act, c, note = "SELL / SHORT", "sell", a.get("status")
-        else: act, c, note = "WATCH", "hold", a.get("status")
-        t1 = px + need if sig != "SELL" else max(0.05, px - need)
-        sl = max(0.05, px - sd) if sig != "SELL" else px + sd
-        why = [f"Needs +{need/px*100:.2f}% in {N}d (expected {N}d range ~±{expected_range/px*100:.1f}%)"] + (a.get("why") or [])[:4]
+        d1 = abs(plan["t1"] - ent); d2 = abs(plan["t2"] - ent)
+        gq = math.ceil(goal / max(d1, 0.01)) if goal > 0 else 0          # shares needed to make the goal at T1
+        exp_rng = atr * math.sqrt(N) * 1.1
+        base = base_rate(a.get("hist"), N, risk_ps / ent, sig == "SELL")
+        sc = a.get("score", 0)
+        if not is_open: act, c = "PLAN FOR NEXT SESSION", "hold"
+        elif stale: act, c = "PRICE STALE - VERIFY", "hold"
+        elif warn: act, c = "WAIT - DO NOT CHASE", "hold"
+        elif sig == "BUY": act, c = ("BUY NOW" if sc >= 55 and stage != "ABOUT_TO_BREAKOUT" else f"BUY ABOVE {ent:.2f}" if sc >= 52 else "WATCH"), "buy"
+        elif sig == "SELL": act, c = "SELL / SHORT", "sell"
+        else: act, c = "WATCH", "hold"
+        note = warn or a.get("status")
+        why = [f"T1 needs {d1/ent*100:.1f}% move in {N}d (typical {N}d range about +/-{exp_rng/px*100:.1f}%)"] + (a.get("why") or [])[:4]
         res.append(dict(
-            sym=a["sym"], name=a.get("name",""), px=round(px,2), chg=chg,
-            vol=cur_vol, avgv=a.get("avgv", 0), vr=a.get("vr", 1.0),
-            macd_sig=a.get("macd_sig",""), st_dir=a.get("st_dir",""), bb_sq=a.get("bb_sq", False),
-            entry=round(px,2), sl=round(sl,2), t1=round(t1,2),
-            qty=qty, cost=round(qty*px), gain=round(qty*need), loss=round(qty*sd),
-            p=p_est, score=a.get("score",0), act=act, c=c, note=note, why=why, spark=a.get("spark"),
-            candle=a.get("candle","Neutral"), stage=a.get("stage","NONE"), setup=a.get("setup",""),
+            sym=sym, name=a.get("name", ""), px=round(px, 2), chg=chg, age=None if age is None else int(age),
+            delay=(int(now - lv["mt"]) if (lv and lv.get("mt") and is_open) else None), stale=stale,
+            vol=a.get("vol", 0), avgv=a.get("avgv", 0), vr=a.get("vr", 1.0),
+            macd_sig=a.get("macd_sig", ""), st_dir=a.get("st_dir", ""), bb_sq=a.get("bb_sq", False),
+            entry=ent, sl=plan["sl"], t1=plan["t1"], t2=plan["t2"], risk=risk_ps,
+            qty=qty, cost=round(qty * ent), gain=round(qty * d1), gain2=round(qty * d2), loss=round(qty * risk_ps),
+            goal_qty=gq, goal_cost=round(gq * ent), goal_risk=round(gq * risk_ps), goal_ok=(gq <= qty),
+            hist=base, score=sc, act=act, c=c, note=note, why=why, spark=a.get("spark"),
+            candle=a.get("candle", "Neutral"), stage=stage, setup=setup,
             penny=a.get("penny", False), etf=a.get("etf", False),
-            days=N, dl=int(dl.timestamp()*1000), dl_txt=dl.strftime("%a %d %b, 3:15 PM"), signal=sig
+            days=N, dl=int(dl.timestamp() * 1000), dl_txt=dl.strftime("%a %d %b, 3:15 PM"), signal=sig
         ))
         if len(res) >= n: break
-    return {"market": mk, "items": res, "scanned": len(S["scan"]), "universe": len(S["universe"])}
+    return {"market": mk, "items": res, "scanned": len(S["scan"]), "universe": len(S["universe"]), "fresh": nfresh, "checked": len(pre)}
 
 def vwap_of(day):
     v = sum(x[5] for x in day)
@@ -628,8 +782,7 @@ def monitor(pos):
     out = []
     for p in pos:
         try:
-            sym = p["sym"]; S["watch"][sym] = time.time(); lv = S["live"].get(sym)
-            if not lv or time.time() - lv["t"] > 15: live_update([sym]); lv = S["live"].get(sym)
+            sym = p["sym"]; S["watch"][sym] = time.time(); lv = ensure_live([sym], 10).get(sym)
             px = lv["px"]; en, sl, t1 = p["entry"], p["sl"], p["t1"]; pl = (px - en) * p["qty"]
             act, lvl, why = ("EXIT NOW", "sell", "SL hit") if px <= sl else (("SELL (TARGET HIT)", "buy", "Target hit!") if px >= t1 else ("HOLD", "hold", f"SL ₹{sl} · T1 ₹{t1}"))
             out.append(dict(id=p["id"], sym=sym, px=px, pl=round(pl, 2), act=act, lvl=lvl, why=why))
@@ -645,7 +798,7 @@ class H(BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path); q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}; p = u.path
         try:
             if p in ("/", "/index.html"): return self.send(open(os.path.join(HERE, "index.html"), "rb").read(), ctype="text/html; charset=utf-8")
-            if p == "/api/status": return self.send({"v": 8, "market": market_state(), "progress": S["progress"], "updated": S["updated"], "scanning": S["scanning"], "count": len(S["scan"]), "universe": len(S["universe"])})
+            if p == "/api/status": return self.send({"v": 9, "market": market_state(), "progress": S["progress"], "updated": S["updated"], "scanning": S["scanning"], "count": len(S["scan"]), "universe": len(S["universe"])})
             if p == "/api/rescan":
                 threading.Thread(target=scan_all, kwargs={"force_full": q.get("full") == "1"}, daemon=True).start()
                 return self.send({"ok": 1})
@@ -657,9 +810,9 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/quotes":
                 ss = [x for x in q.get("s", "").split(",")[:60] if x]; now = time.time()
                 for x in ss: S["watch"][x] = now
-                miss = [x for x in ss if x not in S["live"] or now - S["live"][x]["t"] > 20]
-                if miss: live_update(miss)
-                return self.send([S["live"][x] for x in ss if x in S["live"]])
+                ensure_live(ss, LIVE_TTL if market_state() == "OPEN" else 300); now = time.time()
+                return self.send([dict(S["live"][x], age=int(now - S["live"][x]["t"]),
+                                       delay=(int(now - S["live"][x]["mt"]) if S["live"][x].get("mt") and market_state() == "OPEN" else None)) for x in ss if x in S["live"]])
             if p == "/api/search":
                 t = q.get("q", "").upper()
                 if not S["universe"]: S["universe"] = load_universe()
@@ -667,13 +820,20 @@ class H(BaseHTTPRequestHandler):
                 return self.send([{"sym": a, "name": b, "etf": a in ETF_SET} for a, b in r])
             if p == "/api/analyze":
                 sym = q["symbol"].upper().strip()
-                m, cd = chart(sym, "1y"); a = analyze(sym, m, cd)
+                m, cd = chart(sym, CHART_RANGE); a = analyze(sym, m, cd)
                 if not a: return self.send({"error": "Not enough history or invalid NSE/BSE symbol"}, 404)
                 a["name"] = m.get("longName") or sym; f = fundamentals(sym, a["px"]); a["fund"] = f; a["verdict"] = verdict(a, f)
                 N = max(1, min(180, int(q.get("days", 5))))
-                sd = sl_mult_for_days(N) * a["atr"]
-                tgt = a["px"] + (sd * 1.8 if a["signal"] != "SELL" else -sd * 1.8)
-                a["custom_hz"] = {"N": N, "dl": deadline(N).strftime("%a %d %b"), "sl": round(max(0.05, a["px"]-sd), 2), "t": round(max(0.05, tgt), 2), "pct": round(abs(tgt-a["px"])/a["px"]*100, 1)}
+                S["live"][sym] = {"sym": sym, "px": a["px"], "chg": a["chg"], "t": time.time(), "mt": m.get("regularMarketTime"), "src": "analyze"}
+                plan = trade_plan(sym, a["px"], a, N)                       # same function the Picks tab uses
+                hist = a.pop("hist", None)
+                base = base_rate(hist, N, plan["risk"] / plan["entry"], a["signal"] == "SELL")
+                a.update(entry=plan["entry"], sl=plan["sl"], t1=plan["t1"], t2=plan["t2"])
+                e = plan["entry"]
+                a["custom_hz"] = {"N": N, "dl": deadline(N).strftime("%a %d %b"), "entry": e, "sl": plan["sl"], "t": plan["t1"], "t2": plan["t2"],
+                                  "pct": round(abs(plan["t1"] - e) / e * 100, 1), "pct2": round(abs(plan["t2"] - e) / e * 100, 1),
+                                  "risk_pct": round(plan["risk"] / e * 100, 1), "hist": base}
+                mt = m.get("regularMarketTime"); a["px_delay"] = int(time.time() - mt) if (mt and market_state() == "OPEN") else None
                 if q.get("avg"): a["holding"] = holding_advice(a, float(q["avg"]), float(q.get("qty", 1)))
                 return self.send(a)
             if p == "/api/fno": return self.send(fno2(float(q.get("goal", 2000)), float(q.get("capital", 30000)), float(q.get("risk", 10)), {"NIFTY": int(q.get("lotN") or 0), "BANKNIFTY": int(q.get("lotB") or 0)}))
@@ -681,7 +841,7 @@ class H(BaseHTTPRequestHandler):
         except Exception as e: self.send({"error": str(e)}, 500)
 
 if __name__ == "__main__":
-    threading.Thread(target=scanner_loop, daemon=True).start(); threading.Thread(target=price_loop, daemon=True).start()
+    threading.Thread(target=scanner_loop, daemon=True).start(); threading.Thread(target=price_loop, daemon=True).start(); threading.Thread(target=refresh_loop, daemon=True).start()
     port = int(os.environ.get("PORT", 8765))
-    print(f"TradeDesk Pro v4.1 running: http://localhost:{port}")
+    print(f"TradeDesk Pro v5.0 running: http://localhost:{port}")
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
